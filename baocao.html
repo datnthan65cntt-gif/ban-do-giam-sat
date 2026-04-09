@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bản đồ giám sát công trình cộng đồng</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        /* Tùy chỉnh chiều cao và z-index cho bản đồ Leaflet */
+        #map { 
+            height: 100%;
+            min-height: 400px; 
+            z-index: 10; 
+        }
+
+        /* Custom Scrollbar cho khu vực Tabs bên phải */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 5px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background-color: #cbd5e1;
+            border-radius: 10px;
+        }
+
+        /* Animation mượt mà khi đổi Tab hoặc hiện form */
+        .animate-fade-in {
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Hiệu ứng thanh tiến độ (Progress Bar) */
+        .progress-bar-striped {
+            background-image: linear-gradient(45deg,rgba(255,255,255,.15) 25%,transparent 25%,transparent 50%,rgba(255,255,255,.15) 50%,rgba(255,255,255,.15) 75%,transparent 75%,transparent);
+            background-size: 1rem 1rem;
+        }
+        
+        /* Hiệu ứng đánh giá sao */
+        .star-rating i {
+            color: #cbd5e1; /* Màu mặc định (slate-300) */
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .star-rating i:hover,
+        .star-rating i.active {
+            color: #fbbf24; /* Màu vàng (amber-400) */
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans h-screen flex flex-col">
+
+    <header class="bg-blue-700 text-white shadow-md p-4 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto flex items-center justify-between">
+            <h1 class="text-xl md:text-2xl font-bold">
+                <i class="fa-solid fa-map-location-dot mr-2"></i>Bản đồ giám sát cộng đồng
+            </h1>
+            <span class="text-sm bg-blue-800 px-3 py-1 rounded-full border border-blue-600">Phiên bản 2.0</span>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl mx-auto w-full p-4 grid grid-cols-1 lg:grid-cols-3 gap-6 overflow-y-auto">
+        
+        <div class="lg:col-span-2 space-y-6">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="p-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+                    <h2 class="font-semibold text-lg"><i class="fa-solid fa-map text-blue-600 mr-2"></i>Bản đồ khu vực</h2>
+                </div>
+                <div id="map" class="w-full"></div>
+            </div>
+
+            <div id="project-details" class="bg-white rounded-xl shadow-sm border border-slate-200 hidden animate-fade-in">
+                <div class="p-6 border-b border-slate-200">
+                    <h2 class="text-2xl font-bold text-blue-800 mb-6" id="detail-name">Tên công trình</h2>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="bg-blue-50 p-4 rounded-lg border border-blue-100">
+                            <h3 class="font-bold text-blue-800 mb-2 flex items-center"><i class="fa-solid fa-sack-dollar mr-2"></i> Tóm tắt "Túi tiền"</h3>
+                            <ul class="text-sm space-y-2 text-slate-700">
+                                <li><span class="font-semibold text-slate-500">Tổng đầu tư:</span> <span id="detail-budget" class="font-bold text-slate-800"></span></li>
+                                <li><span class="font-semibold text-slate-500">Nguồn vốn:</span> <span id="detail-source"></span></li>
+                            </ul>
+                        </div>
+
+                        <div class="bg-slate-50 p-4 rounded-lg border border-slate-200">
+                            <h3 class="font-bold text-slate-800 mb-2 flex items-center"><i class="fa-solid fa-users mr-2"></i> Điểm mặt chỉ tên</h3>
+                            <ul class="text-sm space-y-2 text-slate-700">
+                                <li><span class="font-semibold text-slate-500">Quản lý (Chủ đầu tư):</span> <span id="detail-investor"></span></li>
+                                <li><span class="font-semibold text-slate-500">Thi công (Nhà thầu):</span> <span id="detail-contractor" class="font-medium"></span></li>
+                                <li><span class="font-semibold text-slate-500">Tư vấn giám sát:</span> <span id="detail-supervisor"></span></li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="mt-6 bg-slate-50 p-4 rounded-lg border border-slate-200">
+                        <h3 class="font-bold text-slate-800 mb-3 flex items-center"><i class="fa-solid fa-stopwatch mr-2"></i> Đồng hồ đo tiến độ</h3>
+                        
+                        <div class="mb-2 flex justify-between items-end">
+                            <span id="detail-countdown" class="text-sm font-semibold text-slate-700"></span>
+                            <span id="detail-progress-text" class="text-sm font-bold text-blue-600"></span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-3">
+                            <div id="detail-progress-bar" class="bg-blue-600 h-3 rounded-full transition-all duration-1000" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-6 bg-white rounded-b-xl">
+                    <h3 class="font-bold text-lg mb-4 text-slate-800"><i class="fa-solid fa-bullhorn text-orange-500 mr-2"></i> Cổng phản hồi & Đánh giá</h3>
+                    <p class="text-xs text-slate-500 mb-4 italic">Khu vực dành riêng để người dân trực tiếp tham gia giám sát và đóng góp ý kiến.</p>
+                    
+                    <form id="feedback-form" class="space-y-5">
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700 mb-1">1. Phân loại ý kiến rõ ràng</label>
+                            <select class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-1 focus:ring-blue-500 outline-none">
+                                <option>Chất lượng & Tiến độ (Làm ẩu, ngổn ngang, ngưng thi công...)</option>
+                                <option>Tác động đời sống (Tiếng ồn, khói bụi, tắc đường...)</option>
+                                <option>Hiến kế & Đề xuất (Góp ý điều chỉnh, dịch chuyển...)</option>
+                            </select>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700 mb-1">2. Hình ảnh/Video từ hiện trường</label>
+                            <input type="file" accept="image/*,video/*" class="w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer border border-slate-200 rounded-lg p-1">
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700 mb-1">3. Chi tiết phản ánh</label>
+                            <textarea rows="3" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-1 focus:ring-blue-500 outline-none" placeholder="Mô tả tình hình thực tế..."></textarea>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700 mb-1">4. Chấm điểm Nhà thầu</label>
+                            <p class="text-xs text-slate-500 mb-2">Đánh giá sao cho đơn vị thi công (Làm tốt: biểu dương; Ảnh hưởng dân sinh: hạ điểm).</p>
+                            <div class="star-rating text-2xl flex space-x-1" id="star-container">
+                                <i class="fa-solid fa-star" data-rating="1"></i>
+                                <i class="fa-solid fa-star" data-rating="2"></i>
+                                <i class="fa-solid fa-star" data-rating="3"></i>
+                                <i class="fa-solid fa-star" data-rating="4"></i>
+                                <i class="fa-solid fa-star" data-rating="5"></i>
+                            </div>
+                            <input type="hidden" id="rating-value" value="0">
+                        </div>
+                        
+                        <div class="flex items-center justify-between pt-4 border-t border-slate-100">
+                            <label class="flex items-center text-sm font-medium text-slate-700 cursor-pointer tooltip" title="Giúp bảo vệ an toàn cho người phản ánh">
+                                <input type="checkbox" class="rounded border-gray-300 text-blue-600 mr-2 w-4 h-4">
+                                🔒 Gửi ẩn danh
+                            </label>
+                            <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-6 rounded-lg transition-colors shadow-md">
+                                Gửi phản hồi
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="lg:col-span-1 space-y-6">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 flex flex-col h-[calc(100vh-8rem)]">
+                
+                <div class="flex border-b border-slate-200 shrink-0">
+                    <button id="tab-btn-news" onclick="switchTab('news')" class="flex-1 py-3 text-sm font-semibold text-blue-600 border-b-2 border-blue-600 bg-slate-50 transition-colors">
+                        <i class="fa-solid fa-scale-balanced mr-1"></i> Góc pháp luật
+                    </button>
+                    <button id="tab-btn-stats" onclick="switchTab('stats')" class="flex-1 py-3 text-sm font-semibold text-slate-500 border-b-2 border-transparent hover:bg-slate-50 transition-colors">
+                        <i class="fa-solid fa-chart-pie mr-1"></i> Quản lý điểm nóng
+                    </button>
+                </div>
+
+                <div class="flex-1 overflow-y-auto p-4 custom-scrollbar">
+                    
+                    <div id="tab-content-news" class="space-y-6 animate-fade-in">
+                        <div>
+                            <h3 class="text-xs uppercase font-bold text-slate-400 mb-3 tracking-wider">Cẩm nang pháp lý dân sự</h3>
+                            
+                            <div class="bg-gradient-to-r from-cyan-500 to-blue-500 rounded-xl p-4 text-white shadow-sm mb-3">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="bg-white/20 px-2 py-1 rounded text-xs font-bold uppercase">Luật Đất đai mới</span>
+                                    <i class="fa-solid fa-book-open-reader text-2xl opacity-80"></i>
+                                </div>
+                                <h4 class="font-bold text-lg leading-tight mb-2">3 bước cần làm khi bị chậm đền bù giải tỏa</h4>
+                                <p class="text-sm text-cyan-50 mb-3 line-clamp-2">Hiểu đúng quyền lợi để không bị thiệt thòi khi dự án đi qua đất nhà bạn...</p>
+                                <button class="text-xs font-semibold bg-white text-blue-600 px-3 py-1.5 rounded-full hover:bg-blue-50 transition">Xem Infographic trực quan</button>
+                            </div>
+
+                            <a href="#" class="flex items-center justify-between p-3 rounded-lg border border-slate-200 hover:bg-slate-50 transition-colors">
+                                <div class="flex items-center">
+                                    <div class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center mr-3"><i class="fa-solid fa-eye"></i></div>
+                                    <span class="text-sm font-medium text-slate-700">Quyền giám sát của công dân</span>
+                                </div>
+                                <i class="fa-solid fa-chevron-right text-slate-400 text-xs"></i>
+                            </a>
+                        </div>
+
+                        <div>
+                            <h3 class="text-xs uppercase font-bold text-slate-400 mb-3 tracking-wider flex items-center">
+                                Bảng tin Cờ Đỏ <span class="relative flex h-2 w-2 ml-2"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span><span class="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span></span>
+                            </h3>
+                            
+                            <div class="space-y-3">
+                                <a href="#" class="block p-3 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 transition-colors">
+                                    <div class="flex justify-between items-start mb-1">
+                                        <span class="text-[10px] font-bold uppercase bg-red-200 text-red-700 px-2 py-0.5 rounded">Sai phạm đội vốn</span>
+                                        <span class="text-[10px] text-red-500">2 giờ trước</span>
+                                    </div>
+                                    <h4 class="font-bold text-slate-800 text-sm mt-1">Dự án Vành Đai X yêu cầu bổ sung 500 tỷ sai quy trình</h4>
+                                    <p class="text-xs text-slate-600 mt-1">Thanh tra Chính phủ vừa có văn bản hỏa tốc yêu cầu tạm dừng giải ngân...</p>
+                                </a>
+
+                                <a href="#" class="block p-3 rounded-lg border border-orange-200 bg-orange-50 hover:bg-orange-100 transition-colors">
+                                    <div class="flex justify-between items-start mb-1">
+                                        <span class="text-[10px] font-bold uppercase bg-orange-200 text-orange-700 px-2 py-0.5 rounded">Chính sách mới</span>
+                                        <span class="text-[10px] text-orange-500">Hôm qua</span>
+                                    </div>
+                                    <h4 class="font-bold text-slate-800 text-sm mt-1">Chuẩn bị áp dụng biểu giá đền bù mới tại Quận 2</h4>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="tab-content-stats" class="hidden space-y-5 animate-fade-in">
+                        <div class="bg-slate-800 text-white p-4 rounded-xl shadow-inner">
+                            <h3 class="font-bold mb-3 flex items-center">
+                                <i class="fa-solid fa-server text-blue-400 mr-2"></i> Trung tâm Giám sát
+                            </h3>
+                            
+                            <div class="flex items-center justify-between bg-slate-700 rounded-lg p-1 mb-4">
+                                <button onclick="changeTimeFilter('week')" id="btn-filter-week" class="flex-1 text-xs py-1.5 rounded bg-blue-500 text-white font-medium transition-all">Tuần này</button>
+                                <button onclick="changeTimeFilter('month')" id="btn-filter-month" class="flex-1 text-xs py-1.5 rounded text-slate-300 hover:text-white transition-all">Tháng này</button>
+                                <button onclick="changeTimeFilter('year')" id="btn-filter-year" class="flex-1 text-xs py-1.5 rounded text-slate-300 hover:text-white transition-all">Năm nay</button>
+                            </div>
+
+                            <div class="flex justify-between items-end border-t border-slate-600 pt-3">
+                                <div>
+                                    <p class="text-xs text-slate-400">Tổng lượt phản ánh</p>
+                                    <p class="text-2xl font-bold text-white" id="stat-total">0</p>
+                                </div>
+                                <div class="text-right">
+                                    <p class="text-xs text-slate-400">Trạng thái mạng lưới</p>
+                                    <p class="text-xs font-bold text-green-400"><i class="fa-solid fa-arrow-trend-down mr-1"></i>Đang giảm 12%</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <h3 class="text-xs uppercase font-bold text-slate-500 mb-3 tracking-wider">Báo cáo điểm nóng (Theo % phản ánh)</h3>
+                            <div id="hotspot-container" class="space-y-4"></div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>
